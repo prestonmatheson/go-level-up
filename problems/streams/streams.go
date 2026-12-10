@@ -37,7 +37,8 @@ func RollingMax(lat []int, k int) []int {
 // S3 (hash map + queue, bounded memory). Providers retry webhooks, so the
 // same event ID can arrive more than once. Seen reports whether id was
 // already seen within the last window (an event exactly window old no longer
-// counts), and records it. Calls arrive in non-decreasing time. Memory must
+// counts), and records this sighting as the latest one, so a duplicate
+// restarts that ID's window. Calls arrive in non-decreasing time. Memory must
 // stay bounded by the events inside the window, not grow forever: Len()
 // reports how many IDs are being remembered.
 type Deduper struct {
@@ -83,7 +84,8 @@ func FraudRings(links [][2]string) (groups, largest int) {
 
 // S7 (sort + sweep). SessionCounts groups each caller's events into sessions:
 // a new session starts when more than gap seconds pass since that caller's
-// previous event. Events arrive unsorted. Returns sessions per caller.
+// previous event. Events arrive unsorted; don't reorder the caller's slice.
+// Returns sessions per caller.
 type CallerEvent struct {
 	Caller string
 	At     int

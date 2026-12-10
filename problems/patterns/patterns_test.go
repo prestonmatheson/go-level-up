@@ -4,7 +4,24 @@ import (
 	"math/rand"
 	"reflect"
 	"testing"
+	"time"
 )
+
+// within fails the test if f takes longer than limit. Sizes are chosen so the
+// target complexity finishes in milliseconds (even with -race) while an
+// O(n^2) version needs far longer than the limit.
+func within(t *testing.T, limit time.Duration, what string, f func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() { defer close(done); f() }()
+	select {
+	case <-done:
+	case <-time.After(limit):
+		t.Fatalf("%s took longer than %v: check it meets the target complexity", what, limit)
+	}
+}
+
+const big = 200_000
 
 func TestP1PairWithSum(t *testing.T) {
 	cases := []struct {
@@ -19,6 +36,8 @@ func TestP1PairWithSum(t *testing.T) {
 		{[]int{}, 0, -1, -1},
 		{[]int{1, 4, 2, 3}, 5, 0, 1}, // (0,1) has the smallest j
 		{[]int{-3, 4, 3, 90}, 0, 0, 2},
+		{[]int{2, 2, 3}, 5, 0, 2}, // duplicates: the FIRST 2 gives the smallest i
+		{[]int{1, 2}, 4, -1, -1},
 	}
 	for _, c := range cases {
 		i, j := PairWithSum(c.nums, c.target)
@@ -26,6 +45,15 @@ func TestP1PairWithSum(t *testing.T) {
 			t.Fatalf("PairWithSum(%v, %d) = (%d, %d), want (%d, %d)", c.nums, c.target, i, j, c.wantI, c.wantJ)
 		}
 	}
+	nums := make([]int, big)
+	for i := range nums {
+		nums[i] = 2 * i // all even, so an odd target has no pair: the worst case
+	}
+	within(t, 3*time.Second, "PairWithSum on 200,000 numbers", func() {
+		if i, j := PairWithSum(nums, 1); i != -1 || j != -1 {
+			t.Errorf("no pair should exist, got (%d, %d)", i, j)
+		}
+	})
 }
 
 func TestP2LongestUniqueRun(t *testing.T) {
@@ -100,6 +128,15 @@ func TestP5CountSubarraysWithSum(t *testing.T) {
 			t.Fatalf("CountSubarraysWithSum(%v, %d) = %d, want %d", c.nums, c.k, got, c.want)
 		}
 	}
+	ones := make([]int, big)
+	for i := range ones {
+		ones[i] = 1
+	}
+	within(t, 3*time.Second, "CountSubarraysWithSum on 200,000 numbers", func() {
+		if got := CountSubarraysWithSum(ones, 3); got != big-2 {
+			t.Errorf("got %d, want %d", got, big-2)
+		}
+	})
 }
 
 func TestP6KClosestServers(t *testing.T) {
@@ -107,8 +144,19 @@ func TestP6KClosestServers(t *testing.T) {
 	if got := KClosestServers(servers, 3); !reflect.DeepEqual(got, []string{"us-west", "ca-central", "us-east"}) {
 		t.Fatalf("got %v, want [us-west ca-central us-east]", got)
 	}
-	if got := KClosestServers(servers, 10); len(got) != 6 {
-		t.Fatalf("k > n: got %v, want all 6", got)
+	// k cuts through the tie at 40 ms: the alphabetically first one stays
+	if got := KClosestServers(servers, 2); !reflect.DeepEqual(got, []string{"us-west", "ca-central"}) {
+		t.Fatalf("k=2: got %v, want [us-west ca-central]", got)
+	}
+	if got := KClosestServers(servers, 1); !reflect.DeepEqual(got, []string{"us-west"}) {
+		t.Fatalf("k=1: got %v, want [us-west]", got)
+	}
+	all := []string{"us-west", "ca-central", "us-east", "eu-west", "sa-east", "ap-south"}
+	if got := KClosestServers(servers, 6); !reflect.DeepEqual(got, all) {
+		t.Fatalf("k = n: got %v, want %v", got, all)
+	}
+	if got := KClosestServers(servers, 10); !reflect.DeepEqual(got, all) {
+		t.Fatalf("k > n: got %v, want all 6, still lowest latency first: %v", got, all)
 	}
 	if got := KClosestServers(servers, 0); len(got) != 0 {
 		t.Fatalf("k = 0: got %v, want none", got)
@@ -155,6 +203,16 @@ func TestP8DaysUntilWarmer(t *testing.T) {
 			t.Fatalf("DaysUntilWarmer(%v) = %v, want %v", c.in, got, c.want)
 		}
 	}
+	temps := make([]int, big) // falling temperatures, then one hot day:
+	for i := range temps {    // every day waits until the very end
+		temps[i] = big - i
+	}
+	temps[big-1] = 2 * big
+	within(t, 3*time.Second, "DaysUntilWarmer on 200,000 days", func() {
+		if got := DaysUntilWarmer(temps); got[0] != big-1 {
+			t.Errorf("first day: got %d, want %d", got[0], big-1)
+		}
+	})
 }
 
 func TestP9MaxSubarraySum(t *testing.T) {
@@ -173,6 +231,15 @@ func TestP9MaxSubarraySum(t *testing.T) {
 			t.Fatalf("MaxSubarraySum(%v) = %d, want %d", c.nums, got, c.want)
 		}
 	}
+	nums := make([]int, big)
+	for i := range nums {
+		nums[i] = 1
+	}
+	within(t, 3*time.Second, "MaxSubarraySum on 200,000 numbers", func() {
+		if got := MaxSubarraySum(nums); got != big {
+			t.Errorf("got %d, want %d", got, big)
+		}
+	})
 	defer func() {
 		if recover() == nil {
 			t.Fatal("want a panic on empty input")
@@ -262,6 +329,15 @@ func TestP10LongestSubarrayWithSum(t *testing.T) {
 			t.Fatalf("LongestSubarrayWithSum(%v, %d) = %d, want %d", nums, k, got, want)
 		}
 	}
+	ones := make([]int, big)
+	for i := range ones {
+		ones[i] = 1
+	}
+	within(t, 3*time.Second, "LongestSubarrayWithSum on 200,000 numbers", func() {
+		if got := LongestSubarrayWithSum(ones, 3); got != 3 {
+			t.Errorf("got %d, want 3", got)
+		}
+	})
 }
 
 func TestP11CountDivisibleSubarrays(t *testing.T) {
@@ -288,6 +364,19 @@ func TestP11CountDivisibleSubarrays(t *testing.T) {
 			t.Fatalf("CountDivisibleSubarrays(%v, %d) = %d, want %d", nums, k, got, want)
 		}
 	}
+	ones := make([]int, big)
+	for i := range ones {
+		ones[i] = 1
+	}
+	want := 0 // subarrays whose length is a multiple of 7
+	for l := 7; l <= big; l += 7 {
+		want += big - l + 1
+	}
+	within(t, 3*time.Second, "CountDivisibleSubarrays on 200,000 numbers", func() {
+		if got := CountDivisibleSubarrays(ones, 7); got != want {
+			t.Errorf("got %d, want %d", got, want)
+		}
+	})
 }
 
 func TestP12LongestBalanced(t *testing.T) {
@@ -313,4 +402,13 @@ func TestP12LongestBalanced(t *testing.T) {
 			t.Fatalf("LongestBalanced(%v) = %d, want %d", bits, got, want)
 		}
 	}
+	alt := make([]int, big)
+	for i := range alt {
+		alt[i] = i % 2
+	}
+	within(t, 3*time.Second, "LongestBalanced on 200,000 bits", func() {
+		if got := LongestBalanced(alt); got != big {
+			t.Errorf("got %d, want %d", got, big)
+		}
+	})
 }

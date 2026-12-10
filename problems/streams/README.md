@@ -22,6 +22,11 @@ always say the space cost too.
 go test -race -run TestS1 ./problems/streams/
 ```
 
+Some tests also check **speed** (a large input with a time limit) or
+**memory** (S9). They're sized so the target complexity passes in milliseconds
+and a quadratic version can't, so a timeout means "check your complexity," not
+"your machine is slow."
+
 ## Before writing code, every time
 
 Write a comment with the **pattern**, the **time and memory** cost, and **one
@@ -58,7 +63,7 @@ it. Then open the hints below, one at a time.
   caller changes or the gap is > `gap`.
 - **S8:** send chunk indices to workers over a channel; each worker fills a
   local map and sends it back; merge in one goroutine.
-- **S9:** a queue of every timestamp passes the tests but uses memory per hit.
-  Collapse each second into a `(second, count)` bucket, and keep a running
-  total in sync for O(1) counts.
+- **S9:** a queue of every timestamp is correct but uses memory per hit, and
+  the memory test catches that. Collapse each second into a `(second, count)`
+  bucket, and keep a running total in sync for O(1) counts.
 </details>

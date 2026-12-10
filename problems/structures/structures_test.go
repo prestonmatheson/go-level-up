@@ -287,6 +287,12 @@ func TestD10TopKFrequent(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("TopKFrequent k=4 = %v, want %v", got, want)
 	}
+	if got := TopKFrequent(words, 0); len(got) != 0 {
+		t.Fatalf("k = 0: got %v, want none", got)
+	}
+	if got := TopKFrequent(nil, 3); len(got) != 0 {
+		t.Fatalf("no words: got %v, want none", got)
+	}
 	if got := TopKFrequent(words, 10); len(got) != 4 {
 		t.Fatalf("k larger than distinct words: got %d words, want 4", len(got))
 	}

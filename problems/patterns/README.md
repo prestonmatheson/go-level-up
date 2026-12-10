@@ -28,6 +28,11 @@ version on hundreds of random inputs.
 go test -run TestP1 ./problems/patterns/
 ```
 
+Several tests include a **speed check**: a 200,000-element input with a time
+limit. The target complexity finishes in milliseconds; an O(n²) version takes
+far longer than the limit. If one times out, it's telling you to find the
+faster approach.
+
 ## The routine (say it out loud)
 
 1. **Restate** the problem and work the example by hand.

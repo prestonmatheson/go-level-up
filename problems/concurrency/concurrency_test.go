@@ -173,6 +173,31 @@ func TestC3MergeCancel(t *testing.T) {
 	settle(t, base)
 }
 
+// The consumer reads one value, cancels, and stops reading: a forwarder that
+// was holding a value must not stay blocked on its send to the output.
+func TestC3MergeConsumerLeaves(t *testing.T) {
+	base := runtime.NumGoroutine()
+	ctx, cancel := context.WithCancel(context.Background())
+	busy := func() <-chan int { // an input that always has another value ready
+		ch := make(chan int)
+		go func() {
+			for i := 0; ; i++ {
+				select {
+				case ch <- i:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
+		return ch
+	}
+	out := Merge(ctx, busy(), busy())
+	<-out
+	time.Sleep(20 * time.Millisecond) // let the forwarders pick up their next values
+	cancel()                          // and walk away without reading again
+	settle(t, base)
+}
+
 // ---- C4 ----
 
 func TestC4KeyedMutexSerializesSameKey(t *testing.T) {
